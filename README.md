@@ -62,8 +62,8 @@ competitors, standard deviations) are produced by `tools/paper_tables.py`.
 trained models): native-view training +13.2 AP<sub>s</sub><sup>3</sup> [8.9, 17.5], gated head fusion +4.2 [1.5, 6.5],
 Sparse Defect Replay +7.0 [5.1, 9.2]. Training B0 for the same number of updates reaches only 6.5 and tiling it at
 inference 4.5, so the first gain comes from learning native detail, not from more updates or from showing native
-crops at test time. Stage supervision and size-aware weighting do not consistently raise AP<sub>s</sub><sup>3</sup> by
-themselves (size-aware weighting raises AUPRO<sub>s</sub> in all five seeds).
+crops at test time. Stage supervision and size-aware weighting do not consistently improve AP<sub>s</sub><sup>3</sup>,
+although the latter improves AUPRO<sub>s</sub> in all five seeds; head fusion, trained with both, then improves it.
 
 **Where to inspect** (VISION, same final model, about 4 native crops per image, AP<sub>s</sub><sup>3</sup>): random
 crops 9.9 (no crops: 9.0), most uncertain tiles 24.1, a PPN-style proposal head 17.6, an AutoFocus-style proposal head

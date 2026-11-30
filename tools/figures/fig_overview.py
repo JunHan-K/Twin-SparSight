@@ -332,7 +332,7 @@ def draw_training(T, Mo, rep, out):
             # two legend rows, left-aligned in one column ending at the box edge: red = native FPs (only counted),
             # brown = the background crops actually replayed (as many as N_FP, at random locations)
             items = [("native FP (counted)", REP, dict(ls="-", lw=0.9)),
-                     (r"replayed crop $\propto N_{FP}$", BGC,
+                     (r"# replayed crops $\propto N_{FP}$", BGC,
                       dict(lw=1.1, ls=(0, (2.0, 1.2)), capstyle="butt"))]
             ik = cap * 1.05
             ws = []
