@@ -119,9 +119,10 @@ bash scripts/reproduce.sh vision ablation       # Table III
 python tools/measure_modes.py                   # end-to-end latency of every method on one GPU
 python tools/paper_tables.py --split test       # tables -> outputs/paper/tables/
 python tools/analysis/track_disagreement.py --exp outputs/vision_ours --split test   # Fig. 2
-python tools/figures/fig3_tradeoff.py --split test                                     # Fig. 5
+python tools/figures/fig3_tradeoff.py --split test                                     # accuracy-compute plot (not in the final paper)
 python tools/figures/fig2_qualitative.py --mixed --split test --out outputs/paper/figures   # Fig. 4
 for s in train replay pick infer; do python tools/figures/fig1_data.py --step $s; done      # Figs. 1, 3 data
+python tools/figures/fig1_model_data.py                                                # Figs. 1, 3 model outputs
 python tools/figures/fig_overview.py                                                   # Figs. 1, 3
 python tools/analysis/bootstrap_small.py --tol 3   # paired bootstrap of the small-defect AP differences (--tol 0: strict)
 ```

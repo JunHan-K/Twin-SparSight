@@ -2,8 +2,9 @@
 
   python tools/figures/fig1_data.py --step train|replay|infer      -> outputs/figures/fig1_data/<step>.npz
 
-Training/replay example: VISION Console_train_000086 (Core; text, logos and vents are defect-like patterns);
-its native-view false positives are the ones mined from the seed-1 model (data/replay/vision/native_nf_s1.json).
+Training example: VISION Lens_train_000005 (Core), component 12, the same category as the inference example of
+Fig. 3. Picked on 2026-11-30 among Lens core images (>= 3000 px wide) by the local contrast of small defects
+(|mean inside - mean of a 2-6 px ring| / std(ring)), skipping the images shown in Fig. 1(b).
 Inference example: VISION Console_train_000082 (validation split): a small scratch that the low-resolution
 track scores 0.49 and the precision mode recovers (1.0); maps of the final model (seed 42) saved by evaluate.py /
 evaluate_zoom.py --save-probs.
@@ -23,7 +24,8 @@ from sds.data import read_split  # noqa: E402
 from sds.data.dataset import size_weight_map  # noqa: E402
 from sds.utils import resolve  # noqa: E402
 
-TRAIN_ID, VAL_ID = "Console_train_000086", "Console_train_000082"
+from tools.figures.fig1_ids import NATIVE_JITTER, TRAIN_COMP, TRAIN_ID  # noqa: E402
+VAL_ID = "Console_train_000082"
 EXP = "outputs/" + FINAL_VISION  # final model (Sparse Defect Replay)
 OUT = Path("outputs/figures/fig1_data")
 S8 = np.ones((3, 3), bool)
@@ -68,13 +70,17 @@ def step_train():
     s = 1024 / max(g.shape)
     a_ref = q33 * 1024 * 1024
     w = size_weight_map(c_g.astype(np.float32), a_ref=a_ref / (s * s), beta=1.0, cap=4.0)
-    sy, sx = ndimage.center_of_mass(small) if small.any() else (cy, cx)
-    n_img, (ny0, nx0) = crop(img, sy, sx, 384)
+    sy, sx = ndimage.center_of_mass(lab == TRAIN_COMP)
+    assert small[int(sy), int(sx)] or small[lab == TRAIN_COMP].all(), "TRAIN_COMP is not a small defect"
+    # the crop centre is jittered as in training (NativeCropDataset: defect pixel + uniform +-c/4 = +-96 px), so the
+    # defect does not sit exactly in the middle of the shown native crop
+    n_img, (ny0, nx0) = crop(img, sy + NATIVE_JITTER[0], sx + NATIVE_JITTER[1], 384)
     n_g, n_s = g[ny0:ny0 + 384, nx0:nx0 + 384], small[ny0:ny0 + 384, nx0:nx0 + 384]
     n_w = size_weight_map(n_g.astype(np.float32), a_ref=a_ref / (s * s), beta=1.0, cap=4.0)
     np.savez_compressed(OUT / "train.npz", whole=down(img, 512), whole_g=down(g, 512, True), crop=c_img, crop_g=c_g,
                         crop_small=c_s, weight=w, native=n_img, native_g=n_g, native_small=n_s, native_w=n_w,
                         native_box=np.array([ny0, nx0, g.shape[0], g.shape[1]]),
+                        win_c=np.array([sy - ny0, sx - nx0]),
                         box=np.array([y0, x0, 768, g.shape[0], g.shape[1]]))
 
 
