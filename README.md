@@ -2,58 +2,83 @@
 
 [![tests](https://github.com/JunHan-K/Twin-SparSight/actions/workflows/tests.yml/badge.svg)](https://github.com/JunHan-K/Twin-SparSight/actions/workflows/tests.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Code for the paper submitted to IEEE ICCE 2027 (release `v1.0-icce2027` = the submitted version).
+Code for the paper accepted at IEEE ICCE 2027 (release `v1.0-icce2027` = the submitted version; `main` follows
+the camera-ready version).
 
-Defects on consumer-electronics parts often cover a few pixels of a multi-megapixel image. A lightweight
-segmenter that works on the downscaled image loses them; the same segmenter applied to native-resolution tiles
-finds them, together with many false alarms that the wider context would have ruled out. **Twin-SparSight** trains
-**one 3.8M-parameter SegFormer (MiT-B0)** to use both views and runs it as a two-track inspector.
+Defects on consumer-electronics parts often cover a few pixels of a multi-megapixel image. Downscaling keeps the
+context of the part but can erase such defects; native-resolution inspection keeps them, at a higher cost and with
+many false alarms. **Twin-SparSight** learns native detail during training and uses it under global control at
+inference: **one 3.8M-parameter SegFormer (MiT-B0)** is trained on both views, and the same trained model offers two
+operating modes without retraining.
 
-![overview](docs/overview.png)
+![Twin-View SparSight Training and Sparse Defect Replay](docs/training.png)
 
 **Twin-View SparSight Training** (`configs/<dataset>/ours_stage1.yaml`)
-1. *Two views.* Every second batch of downscaled whole images is followed by a batch of 384x384 crops taken at
-   the original resolution (centred on a defect with probability 0.5).
+1. *Two views.* After every two batches of downscaled whole images, one batch of 384x384 crops taken at the
+   original resolution follows (centred near a defect with probability 0.5).
 2. *Size-aware stage supervision* (whole-image batches). Defect pixels of small components get up to 5x more weight
    in the BCE term of the main output. Stage heads on the four encoder stages are trained at the same time (the
    shallow two on small defects only).
 3. *Gated stage-head fusion.* A small gate driven by the deep stages (s3, s4) adds the shallow heads' small-defect
    evidence (s1, s2) to the main logit; it starts close to the identity and can only raise the score. The fused network is
-   used in both inference tracks.
+   used in both inference modes.
 
 **Sparse Defect Replay** (`configs/<dataset>/ours.yaml`): the trained model segments its training images at native
-resolution and its false positives are counted per image; a 20-epoch refinement then replays native crops of small
-defects together with random background crops, allocated to images in proportion to their false positives. Replay
-raises both small-defect AP and precision of the fused model (VISION: small-defect AP<sup>3</sup> 23.4 -> 28.6,
-precision 87.9 -> 89.4). Replaying the false-positive locations themselves
-(`ablation/refine_own_false_positives.yaml`) is not better than Sparse Defect Replay.
+resolution and its false positives are counted per image; a 20-epoch refinement then inserts one replay batch after
+every third whole-image batch. Half of it are native crops of small defects, half are random background crops,
+allocated to images in proportion to their false positives (confused images, not false-positive locations).
 
+![Twin-Track SparSight Inference](docs/inference.png)
 
 **Twin-Track SparSight Inference** (`tools/evaluate_zoom.py`): a *Global Sight Track* (L) segments the downscaled
 whole image and a *Native Sight Track* (S), the same network, segments native-resolution 384x384 crops.
-- *Precision mode*: S re-inspects only the 32 strongest candidate peaks of L; native evidence outside the support
-  of L is halved.
-- *Recall mode*: S tiles the whole image; the result is the maximum of L and S.
+- *Precision mode* (selective): S re-inspects only the candidate peaks of L (at most 32, about 4 per image), chosen
+  from the segmentation map without a proposal network; native evidence outside the support of L is halved.
+- *Recall mode* (dense): S tiles the whole image; the result is the maximum of L and S.
 
 ## Results
 
-Test splits, mean over 3 seeds, thresholds selected on validation. AP<sub>s</sub>: defects below the 33rd
-percentile of training component area; AP<sup>3</sup>: 3-pixel boundary-tolerant AP. Full tables (all
-competitors, standard deviations, ablation) are produced by `tools/paper_tables.py`.
+Test splits, mean over 3 seeds, thresholds selected on validation. AP<sub>s</sub>: strict pixel AP of defects below
+the 33rd percentile of training component area; AP<sup>3</sup>: 3-pixel boundary-tolerant AP. Full tables (all
+competitors, standard deviations) are produced by `tools/paper_tables.py`.
 
 **VISION** (sparse defects; 81% of the defect regions cover < 0.1% of the image)
 
-| Method | Params | GFLOPs | Latency | AP | AP<sub>s</sub> | AP<sub>s</sub><sup>3</sup> | AUPRO<sub>s</sub> |
-|---|---|---|---|---|---|---|---|
-| SegFormer-B0 | 3.7M | 87 | 57 ms | 86.3 | 1.5 | 3.1 | 83.0 |
-| SegFormer-B0, 1536<sup>2</sup> input | 3.7M | 290 | 123 ms | 87.3 | 3.8 | 10.8 | 84.8 |
-| U-Net (R34) | 24.4M | 250 | 52 ms | 81.1 | 1.2 | 4.2 | 54.4 |
-| SegFormer-B5 | 84.6M | 1120 | 102 ms | **89.2** | 3.9 | 10.0 | 86.0 |
-| Mask2Former (Swin-T) | 47.4M | 540 | 111 ms | 88.3 | 2.7 | 5.1 | 81.7 |
-| **Twin-SparSight, precision mode** | 3.8M | 128 | 123 ms | 88.9 | **9.0** | 28.6 | 90.8 |
-| **Twin-SparSight, recall mode** | 3.8M | 310 | 330 ms | 88.3 | 8.8 | **30.8** | **92.8** |
+| Method | Params | GFLOPs | AP | AP<sub>s</sub> | AP<sub>s</sub><sup>3</sup> | AUPRO<sub>s</sub> |
+|---|---|---|---|---|---|---|
+| SegFormer-B0 | 3.7M | 87 | 86.3 | 1.5 | 3.1 | 83.0 |
+| SegFormer-B0, 1536<sup>2</sup> input | 3.7M | 290 | 87.3 | 3.8 | 10.8 | 84.8 |
+| U-Net (R34) | 24.4M | 250 | 81.1 | 1.2 | 4.2 | 54.4 |
+| SegFormer-B5 | 84.6M | 1120 | **89.2** | 3.9 | 10.0 | 86.0 |
+| Mask2Former (Swin-T) | 47.4M | 540 | 88.3 | 2.7 | 5.1 | 81.7 |
+| Separate global + native B0 (precision mode) | 7.4M | ~133 | 88.3 | 2.4 | 5.5 | 86.6 |
+| **Twin-SparSight, precision mode** | 3.8M | 128 | 88.9 | **9.0** | 28.6 | 90.8 |
+| **Twin-SparSight, recall mode** | 3.8M | 310 | 88.3 | 8.8 | **30.8** | **92.8** |
 
-<p align="center"><img src="docs/accuracy_vs_compute.png" width="520" alt="small-defect AP vs compute on VISION"></p>
+**What the gains come from** (VISION, precision mode, 5 seeds, paired-bootstrap 95% intervals over test images with
+fixed seeds): native-view training +13.2 AP<sub>s</sub><sup>3</sup> [8.9, 17.5], gated head fusion +4.2 [1.5, 6.5],
+Sparse Defect Replay +7.0 [5.1, 9.2]; stage supervision and size-aware weighting do not raise AP<sub>s</sub><sup>3</sup>
+by themselves (size-aware weighting raises AUPRO<sub>s</sub>).
+
+**Where to inspect** (VISION, same final model, about 4 native crops per image, AP<sub>s</sub><sup>3</sup>): random
+crops 9.9 (no crops: 9.0), most uncertain tiles 24.1, a PPN-style proposal head 17.6, an AutoFocus-style proposal head
+27.6, ours 28.6 without a proposal head. The PPN- and AutoFocus-style heads are re-implementations of their
+selection on our model, not the original systems. With 15-21 crops the AutoFocus-style head reaches 32.7.
+
+**Latency** (batch 1, from the decoded image to the full-resolution map, 200 test images, FP32):
+
+| Method | A100 | A100 MIG 1g.10gb | Peak memory (MIG) |
+|---|---|---|---|
+| SegFormer-B0 | 48 ms | 109 ms | 0.75 GB |
+| SegFormer-B0, 1536<sup>2</sup> input | 110 ms | 335 ms | 2.71 GB |
+| SegFormer-B5 | 95 ms | 443 ms | 2.29 GB |
+| Mask2Former (Swin-T) | 99 ms | 372 ms | 1.29 GB |
+| **Twin-SparSight, precision mode** | 111 ms | **178 ms** | 0.77 GB |
+| **Twin-SparSight, recall mode** | 316 ms | 400 ms | 0.76 GB |
+
+On a full A100 the precision mode is no faster than the larger models; on the resource-constrained MIG partition
+(a constrained GPU setting, not an edge-device measurement) it is 2.5x faster than SegFormer-B5 with about a third
+of its peak memory.
 
 **MVTec AD** (Defect Spectrum protocol)
 
@@ -65,10 +90,14 @@ competitors, standard deviations, ablation) are produced by `tools/paper_tables.
 | SuperSimpleNet | 33.7M | 88.6 | 12.7 | 24.3 | 83.7 |
 | **Twin-SparSight, precision mode** | 3.8M | **93.0** | **22.9** | **46.0** | **88.0** |
 
-Latency: one A100, batch 1, end to end from the decoded image to the full-resolution map (resizing included), mean
-over 200 test images; GFLOPs count a multiply-add as 2. The precision mode costs 1.5x the FLOPs of SegFormer-B0
-but its latency is close to that of the larger models, because reading and handling the full-resolution image
-dominates it. On VISION, SegFormer-B5 (22x more parameters) remains more accurate overall (AP, mIoU).
+GFLOPs count a multiply-add as 2. On VISION, SegFormer-B5 (22x more parameters) remains more accurate overall
+(AP, mIoU). **Scope:** the gains are in pixel-level segmentation of small defects. At one false-positive region per
+image, SegFormer-B5 detects more small defects; on the electronics categories of VISION and on VisA PCB the
+advantage does not hold; and, like the other supervised models, Twin-SparSight transfers poorly to held-out
+categories.
+
+The selection comparison, the 5-seed ablation statistics and the latency table above (A100 and MIG) were added for
+the camera-ready version; their scripts are not yet in this repository.
 
 ## Setup
 
@@ -115,8 +144,8 @@ in the config paths (experiment ids start with `mvtec_`).
 ```bash
 bash scripts/reproduce.sh vision ours           # and: mvtec_ad ours
 bash scripts/reproduce.sh vision baselines      # Table I competitors (MVTec AD: Table II)
-bash scripts/reproduce.sh vision ablation       # Table III
-python tools/measure_modes.py                   # end-to-end latency of every method on one GPU
+bash scripts/reproduce.sh vision ablation       # Table III (the paper uses SEEDS="42 1 2 3 4")
+python tools/measure_modes.py                   # end-to-end latency on one GPU (submission-time measurement)
 python tools/paper_tables.py --split test       # tables -> outputs/paper/tables/
 python tools/analysis/track_disagreement.py --exp outputs/vision_ours --split test   # Fig. 2
 python tools/figures/fig3_tradeoff.py --split test                                     # accuracy-compute plot (not in the final paper)
