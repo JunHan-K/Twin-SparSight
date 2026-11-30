@@ -7,9 +7,10 @@ the camera-ready version).
 
 Defects on consumer-electronics parts often cover a few pixels of a multi-megapixel image. Downscaling keeps the
 context of the part but can erase such defects; native-resolution inspection keeps them, at a higher cost and with
-many false alarms. **Twin-SparSight** learns native detail during training and uses it under global control at
-inference: **one 3.8M-parameter SegFormer (MiT-B0)** is trained on both views, and the same trained model offers two
-operating modes without retraining.
+many false alarms. **Twin-SparSight** builds on two observations: small defects lost by downscaling are recovered at
+native resolution only if the model learns native detail during training, and native evidence is usable once global
+context decides where native crops are inspected and how much their evidence counts. **One 3.8M-parameter SegFormer
+(MiT-B0)** is trained on both views, and the same trained model offers two operating modes without retraining.
 
 ![Twin-View SparSight Training and Sparse Defect Replay](docs/training.png)
 
@@ -19,14 +20,16 @@ operating modes without retraining.
 2. *Size-aware stage supervision* (whole-image batches). Defect pixels of small components get up to 5x more weight
    in the BCE term of the main output. Stage heads on the four encoder stages are trained at the same time (the
    shallow two on small defects only).
-3. *Gated stage-head fusion.* A small gate driven by the deep stages (s3, s4) adds the shallow heads' small-defect
-   evidence (s1, s2) to the main logit; it starts close to the identity and can only raise the score. The fused network is
+3. *Gated stage-head fusion.* A small gate computed from the main logit and the deep-stage head logits (z, z3, z4)
+   decides where the shallow heads' small-defect evidence (z1, z2) is added to the main logit; it starts close to the identity and can only raise the score. The fused network is
    used in both inference modes.
 
 **Sparse Defect Replay** (`configs/<dataset>/ours.yaml`): the trained model segments its training images at native
-resolution and its false positives are counted per image; a 20-epoch refinement then inserts one replay batch after
+resolution and its false-positive components are counted per image (above 0.5, not touching the ground truth
+dilated by 5 px, at most 20 per image); a 20-epoch refinement then inserts one replay batch after
 every third whole-image batch. Half of it are native crops of small defects, half are random background crops,
-allocated to images in proportion to their false positives (confused images, not false-positive locations).
+drawn from images in proportion to their false-positive counts (images with many native false positives, not the
+false-positive locations themselves).
 
 ![Twin-Track SparSight Inference](docs/inference.png)
 
@@ -55,15 +58,20 @@ competitors, standard deviations) are produced by `tools/paper_tables.py`.
 | **Twin-SparSight, precision mode** | 3.8M | 128 | 88.9 | **9.0** | 28.6 | 90.8 |
 | **Twin-SparSight, recall mode** | 3.8M | 310 | 88.3 | 8.8 | **30.8** | **92.8** |
 
-**What the gains come from** (VISION, precision mode, 5 seeds, paired-bootstrap 95% intervals over test images with
-fixed seeds): native-view training +13.2 AP<sub>s</sub><sup>3</sup> [8.9, 17.5], gated head fusion +4.2 [1.5, 6.5],
-Sparse Defect Replay +7.0 [5.1, 9.2]; stage supervision and size-aware weighting do not raise AP<sub>s</sub><sup>3</sup>
-by themselves (size-aware weighting raises AUPRO<sub>s</sub>).
+**What the gains come from** (VISION, precision mode, 5 seeds, paired image-bootstrap 95% intervals for the fixed
+trained models): native-view training +13.2 AP<sub>s</sub><sup>3</sup> [8.9, 17.5], gated head fusion +4.2 [1.5, 6.5],
+Sparse Defect Replay +7.0 [5.1, 9.2]. Training B0 for the same number of updates reaches only 6.5 and tiling it at
+inference 4.5, so the first gain comes from learning native detail, not from more updates or from showing native
+crops at test time. Stage supervision and size-aware weighting do not consistently raise AP<sub>s</sub><sup>3</sup> by
+themselves (size-aware weighting raises AUPRO<sub>s</sub> in all five seeds).
 
 **Where to inspect** (VISION, same final model, about 4 native crops per image, AP<sub>s</sub><sup>3</sup>): random
 crops 9.9 (no crops: 9.0), most uncertain tiles 24.1, a PPN-style proposal head 17.6, an AutoFocus-style proposal head
-27.6, ours 28.6 without a proposal head. The PPN- and AutoFocus-style heads are re-implementations of their
-selection on our model, not the original systems. With 15-21 crops the AutoFocus-style head reaches 32.7.
+27.6, ours 28.6 without a proposal head. Random crops barely help, so the gain comes from where the model looks, not
+from the extra crops. Under the same merge (Eq. 4) the AutoFocus-style head reaches 26.0; with the max merge it
+reaches 27.6 and detects more defects (P<sub>d</sub> 32.1 vs. 30.4). The PPN- and AutoFocus-style heads are
+re-implementations of their selection on our model, not the original systems. With 15-21 crops the AutoFocus-style
+head reaches 32.7.
 
 **Latency** (batch 1, from the decoded image to the full-resolution map, 200 test images, FP32):
 
@@ -76,9 +84,9 @@ selection on our model, not the original systems. With 15-21 crops the AutoFocus
 | **Twin-SparSight, precision mode** | 111 ms | **178 ms** | 0.77 GB |
 | **Twin-SparSight, recall mode** | 316 ms | 400 ms | 0.76 GB |
 
-On a full A100 the precision mode is no faster than the larger models; on the resource-constrained MIG partition
-(a constrained GPU setting, not an edge-device measurement) it is 2.5x faster than SegFormer-B5 with about a third
-of its peak memory.
+On a full A100 the precision mode is no faster than the larger models; its lower compute pays off when the GPU is
+limited: on the MIG partition it is 2.5x faster than SegFormer-B5 and 1.9x faster than B0 at 1536<sup>2</sup>, with
+about a third of their peak memory.
 
 **MVTec AD** (Defect Spectrum protocol)
 
@@ -92,9 +100,9 @@ of its peak memory.
 
 GFLOPs count a multiply-add as 2. On VISION, SegFormer-B5 (22x more parameters) remains more accurate overall
 (AP, mIoU). **Scope:** the gains are in pixel-level segmentation of small defects. At one false-positive region per
-image, SegFormer-B5 detects more small defects; on the electronics categories of VISION and on VisA PCB the
-advantage does not hold; and, like the other supervised models, Twin-SparSight transfers poorly to held-out
-categories.
+image, SegFormer-B5 detects more small defects (47.4% vs. 32.2%); on the electronics categories of VISION, B0 at
+1536<sup>2</sup> is ahead, and on VisA PCB all models stay below 2 AP<sub>s</sub><sup>3</sup>. Like the other supervised
+models, Twin-SparSight transfers poorly to held-out categories.
 
 The selection comparison, the 5-seed ablation statistics and the latency table above (A100 and MIG) were added for
 the camera-ready version; their scripts are not yet in this repository.
