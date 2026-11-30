@@ -85,7 +85,8 @@ head reaches 32.7.
 | **Twin-SparSight, recall mode** | 316 ms | 400 ms | 0.76 GB |
 
 On a full A100 the precision mode is no faster than the larger models; its lower compute pays off when the GPU is
-limited: on the MIG partition it is 2.5x faster than SegFormer-B5 and 1.9x faster than B0 at 1536<sup>2</sup>, with
+limited: on the MIG partition it takes 178 ms, mostly the global pass (111 ms), while candidate selection and the
+native crops add only 18 and 39 ms. It is 2.5x faster than SegFormer-B5 and 1.9x faster than B0 at 1536<sup>2</sup>, with
 about a third of their peak memory.
 
 **MVTec AD** (Defect Spectrum protocol)
