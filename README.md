@@ -23,10 +23,10 @@ finds them, together with many false alarms that the wider context would have ru
 
 **Sparse Defect Replay** (`configs/<dataset>/ours.yaml`): the trained model segments its training images at native
 resolution and its false positives are counted per image; a 20-epoch refinement then replays native crops of small
-defects together with random background crops, allocated to images in proportion to their false positives. Fusion
-alone finds more small defects but also adds false alarms on look-alike background; replay recovers the precision
-(VISION: small-defect AP<sup>3</sup> 23.4 -> 28.6, precision 87.9 -> 89.4). Replaying the false-positive locations
-themselves (`ablation/refine_own_false_positives.yaml`) stays below Sparse Defect Replay.
+defects together with random background crops, allocated to images in proportion to their false positives. Replay
+raises both small-defect AP and precision of the fused model (VISION: small-defect AP<sup>3</sup> 23.4 -> 28.6,
+precision 87.9 -> 89.4). Replaying the false-positive locations themselves
+(`ablation/refine_own_false_positives.yaml`) is not better than Sparse Defect Replay.
 
 
 **Twin-Track SparSight Inference** (`tools/evaluate_zoom.py`): a *Global Sight Track* (L) segments the downscaled
@@ -118,11 +118,11 @@ bash scripts/reproduce.sh vision baselines      # Table I competitors (MVTec AD:
 bash scripts/reproduce.sh vision ablation       # Table III
 python tools/measure_modes.py                   # end-to-end latency of every method on one GPU
 python tools/paper_tables.py --split test       # tables -> outputs/paper/tables/
-python tools/analysis/track_disagreement.py --exp outputs/vision_ours --split test   # Fig. 4
+python tools/analysis/track_disagreement.py --exp outputs/vision_ours --split test   # Fig. 2
 python tools/figures/fig3_tradeoff.py --split test                                     # Fig. 5
-python tools/figures/fig2_qualitative.py --mixed --split test --out outputs/paper/figures   # Fig. 3
-for s in train replay pick infer; do python tools/figures/fig1_data.py --step $s; done      # Figs. 1-2 data
-python tools/figures/fig_overview.py                                                   # Figs. 1-2
+python tools/figures/fig2_qualitative.py --mixed --split test --out outputs/paper/figures   # Fig. 4
+for s in train replay pick infer; do python tools/figures/fig1_data.py --step $s; done      # Figs. 1, 3 data
+python tools/figures/fig_overview.py                                                   # Figs. 1, 3
 python tools/analysis/bootstrap_small.py --tol 3   # paired bootstrap of the small-defect AP differences (--tol 0: strict)
 ```
 
@@ -187,7 +187,6 @@ use; MiT/SegFormer weights: NVIDIA Source Code License, non-commercial; MagNet: 
   author    = {Kim, Junhan and Jeong, Yului and Kim, Kyeonghun and Han, Youngung and Park, Haram and Seo, Yunjin and
                Kim, Youngseo and Yoo, Minjun and Hwang, Giseong and Liao, Ken Ying-Kai and Lee, Hyuk-Jae and Kim, Nam-Joon},
   booktitle = {Proc. IEEE Int. Conf. Consumer Electronics (ICCE)},
-  year      = {2027},
-  note      = {under review}
+  year      = {2027}
 }
 ```
