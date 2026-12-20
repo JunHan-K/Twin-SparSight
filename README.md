@@ -3,7 +3,7 @@
 [![tests](https://github.com/JunHan-K/Twin-SparSight/actions/workflows/tests.yml/badge.svg)](https://github.com/JunHan-K/Twin-SparSight/actions/workflows/tests.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Code for the paper accepted at IEEE ICCE 2027 (release `v1.0-icce2027` = the submitted version; `main` follows
-the camera-ready version).
+the camera-ready version). Camera-ready paper: [`docs/Twin-SparSight_ICCE2027.pdf`](docs/Twin-SparSight_ICCE2027.pdf).
 
 Defects on consumer-electronics parts often cover a few pixels of a multi-megapixel image. Downscaling keeps the
 context of the part but can erase such defects; native-resolution inspection keeps them, at a higher cost and with
