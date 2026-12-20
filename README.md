@@ -120,12 +120,12 @@ head reaches 32.7.
 | SegFormer-B0, 1536<sup>2</sup> input | 110 ms | 335 ms | 2.71 GB |
 | SegFormer-B5 | 95 ms | 443 ms | 2.29 GB |
 | Mask2Former (Swin-T) | 99 ms | 372 ms | 1.29 GB |
-| **Twin-SparSight, precision mode** | 111 ms | **178 ms** | 0.77 GB |
+| **Twin-SparSight, precision mode** | 111 ms | 178 ms | 0.77 GB |
 | **Twin-SparSight, recall mode** | 316 ms | 400 ms | 0.76 GB |
 
 On a full A100 the precision mode is no faster than the larger models; its lower compute pays off when the GPU is
-limited: on the MIG partition it takes 178 ms, mostly the global pass (111 ms), while candidate selection and the
-native crops add only 18 and 39 ms. It is 2.5x faster than SegFormer-B5 and 1.9x faster than B0 at 1536<sup>2</sup>, with
+limited: on the MIG partition it takes 178 ms: 111 ms for the global pass, 18 ms for candidate selection, 39 ms for
+the native crops and 10 ms for host transfer and merging. It is 2.5x faster than SegFormer-B5 and 1.9x faster than B0 at 1536<sup>2</sup>, with
 about a third of their peak memory.
 
 **MVTec AD** (Defect Spectrum protocol)
