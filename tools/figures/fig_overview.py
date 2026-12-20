@@ -237,7 +237,7 @@ def draw_training(T, Mo, rep, out):
         seg(ax, [(cx, ey - hs[i] / 2), (cx, ty + ts + 0.02)], c=NETC, lw=0.7)
     ca, cg = (scx[0] + scx[1]) / 2, (scx[2] + scx[3]) / 2
     by_, bh_ = 0.40, 0.28
-    for cc, w_, t1, t2, c in ((ca, 0.70, "softplus$(a)$", "$a(z,z_1,z_2,d_1,d_2)$", SIZE),
+    for cc, w_, t1, t2, c in ((ca, 0.70, "softplus$(h)$", "$h(z,z_1,z_2,d_1,d_2)$", SIZE),
                               (cg, 0.62, "$\\sigma(g)$", "$g(z,z_3,z_4)$", GATE)):
         rbox(ax, cc - w_ / 2, by_, w_, bh_, fc="white", ec=c, lw=0.9, r=0.03, z=5)
         label(ax, cc, by_ + bh_ - 0.03, t1, INK, ha="center", va="top", zorder=6)

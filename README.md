@@ -65,11 +65,38 @@ inference 4.5, so the first gain comes from learning native detail, not from mor
 crops at test time. Stage supervision and size-aware weighting do not consistently improve AP<sub>s</sub><sup>3</sup>,
 although the latter improves AUPRO<sub>s</sub> in all five seeds; head fusion, trained with both, then improves it.
 
+**Additional ablation: leave-one-out from the final model** (VISION test, 3 seeds: 42, 1, 2; not in the paper).
+Each run removes one component from the full recipe and keeps everything else, including the 20-epoch Sparse Defect
+Replay on Core + Mining. Δ is the seed-paired change in AP<sub>s</sub><sup>3</sup> from the final model.
+
+| Removed from the final model | What remains | Precision mode AP<sub>s</sub><sup>3</sup> (seeds 42 / 1 / 2) | Δ (per seed) | Mean Δ | Recall mode mean Δ (per seed) |
+|---|---|---|---|---|---|
+| none (final model) | everything | 28.6 ± 4.8 (25.4 / 26.3 / 34.0) | – | – | – |
+| size-aware supervision (main-head size weighting and the small-only s1, s2 targets) | native views, stage heads on all defects, head fusion, replay | 24.5 ± 2.7 (22.3 / 23.7 / 27.5) | −3.1 / −2.6 / −6.6 | **−4.1** | −4.5 (−5.1 / −3.0 / −5.4) |
+| stage supervision (no stage heads, hence also no size-aware targets and no head fusion) | native views, replay | 26.3 ± 2.1 (26.1 / 28.5 / 24.3) | +0.8 / +2.2 / −9.7 | −2.2 | −5.4 (−3.4 / −0.6 / −12.0) |
+| native-view training in the first stage (replay still uses native crops) | stage heads, size-aware supervision, head fusion, replay | 24.1 ± 8.6 (26.9 / 14.4 / 31.0) | +1.5 / −11.9 / −3.0 | −4.4 | −7.0 (−3.2 / −15.0 / −2.9) |
+
+Removing size-aware supervision lowers AP<sub>s</sub><sup>3</sup> in every seed and in both modes. Removing stage
+supervision or first-stage native-view training lowers the mean, but not in every seed in the precision mode. The
+cumulative ablation above attributes +13.2 to native-view training when it is added first; removed from the full
+recipe, which still replays native crops, it costs 4.4 on average with a large spread over seeds. Without first-stage
+native views, pixel AP also drops (86.9 vs. 88.9 in the precision mode).
+
 **Where to inspect** (VISION, same final model, about 4 native crops per image, AP<sub>s</sub><sup>3</sup>): random
 crops 9.9 (no crops: 9.0), most uncertain tiles 24.1, a PPN-style proposal head 17.6, an AutoFocus-style proposal head
 27.6, ours 28.6 without a proposal head. Random crops barely help, so the gain comes from where the model looks, not
-from the extra crops. Under the same merge (Eq. 4) the AutoFocus-style head reaches 26.0; with the max merge it
-reaches 27.6 and detects more defects (P<sub>d</sub> 32.1 vs. 30.4). The PPN- and AutoFocus-style heads are
+from the extra crops. With the same merge, our selection is ahead of the AutoFocus-style head on average:
+
+| Selection | Merge | AP<sub>s</sub> | AP<sub>s</sub><sup>3</sup> | P<sub>d</sub> | Precision |
+|---|---|---|---|---|---|
+| AutoFocus-style head | support-aware (Eq. 4) | 7.8 | 26.0 | 29.7 | 89.5 |
+| AutoFocus-style head | max | 8.1 | 27.6 | 32.1 | 89.1 |
+| ours (precision mode) | support-aware (Eq. 4) | 9.0 | 28.6 | 30.4 | 89.4 |
+| ours | max | 9.1 | 29.3 | 32.0 | 89.0 |
+
+For both selections the support-aware merge raises precision by 0.4 at a cost in AP<sub>s</sub><sup>3</sup> (0.7 and
+1.6) and P<sub>d</sub>. With the max merge, the AutoFocus-style head is ahead in one of the three seeds (seed 42:
+27.4 vs. 25.8). The PPN- and AutoFocus-style heads are
 re-implementations of their selection on our model, not the original systems. With 15-21 crops the AutoFocus-style
 head reaches 32.7.
 
@@ -105,8 +132,8 @@ image, SegFormer-B5 detects more small defects (47.4% vs. 32.2%); on the electro
 1536<sup>2</sup> is ahead, and on VisA PCB all models stay below 2 AP<sub>s</sub><sup>3</sup>. Like the other supervised
 models, Twin-SparSight transfers poorly to held-out categories.
 
-The selection comparison, the 5-seed ablation statistics and the latency table above (A100 and MIG) were added for
-the camera-ready version; their scripts are not yet in this repository.
+The selection comparison, the 5-seed ablation statistics, the leave-one-out runs and the latency table above (A100 and
+MIG) were added for the camera-ready version; their scripts are not yet in this repository.
 
 ## Setup
 
@@ -124,7 +151,8 @@ bash scripts/get_third_party.sh    # competitors' reference code into third_part
 | [MVTec AD](https://www.mvtec.com/company/research/datasets/mvtec-ad) | `data/MVTec_AD/<category>/` | nothing |
 
 The splits used in the paper are in `data/splits/` (file names only). VISION: test = the official labelled
-`val` split; the official `train` split is divided into Core / Mining / Validation (70/15/15). The PCB_2 category
+`val` split; the official `train` split is divided into Core / Mining / Validation (70/15/15). Two-view training
+uses Core, replay uses Core + Mining, and all competitors are trained on Core + Mining. The PCB_2 category
 is excluded by a rule fixed before any experiment (`data/splits/vision/sanity_report.json`). MVTec AD follows
 the Defect Spectrum protocol: 5 defect images per defect type for training, 20% of the rest for validation.
 `python tools/prepare_vision.py` and `python tools/prepare_mvtec_ds.py` regenerate them.
