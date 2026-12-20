@@ -7,10 +7,17 @@ the camera-ready version).
 
 Defects on consumer-electronics parts often cover a few pixels of a multi-megapixel image. Downscaling keeps the
 context of the part but can erase such defects; native-resolution inspection keeps them, at a higher cost and with
-many false alarms. **Twin-SparSight** builds on two observations: small defects lost by downscaling are recovered at
-native resolution only if the model learns native detail during training, and native evidence is usable once global
-context decides where native crops are inspected and how much their evidence counts. **One 3.8M-parameter SegFormer
-(MiT-B0)** is trained on both views, and the same trained model offers two operating modes without retraining.
+many false alarms. **Twin-SparSight** learns native detail during training and lets global context guide its
+efficient use at inference. **One 3.8M-parameter SegFormer (MiT-B0)** is trained on both views, and the same trained
+model offers two operating modes without retraining. Three results on VISION summarize the paper:
+
+- **Global-native asymmetry.** In the global and native tracks of the same trained model, 29% of the small defects
+  are found only by the native track, yet 86% of the native-only predictions are false positives.
+- **Native detail is most effective when learned.** With the same precision-mode inference, native-view training
+  raises small-defect AP<sub>s</sub><sup>3</sup> from 5.0 to 18.2, far more than adding native crops at inference
+  alone (details below).
+- **Selective native inspection.** Global predictions select native crops without a proposal network: the
+  precision mode reaches 93% of the dense recall mode's AP<sub>s</sub><sup>3</sup> at 41% of its compute.
 
 ![Twin-View SparSight Training and Sparse Defect Replay](docs/training.png)
 
@@ -58,10 +65,15 @@ competitors, standard deviations) are produced by `tools/paper_tables.py`.
 | **Twin-SparSight, precision mode** | 3.8M | 128 | 88.9 | **9.0** | 28.6 | 90.8 |
 | **Twin-SparSight, recall mode** | 3.8M | 310 | 88.3 | 8.8 | **30.8** | **92.8** |
 
-**What the gains come from** (VISION, precision mode, 5 seeds, paired image-bootstrap 95% intervals for the fixed
-trained models): native-view training +13.2 AP<sub>s</sub><sup>3</sup> [8.9, 17.5], gated head fusion +4.2 [1.5, 6.5],
-Sparse Defect Replay +7.0 [5.1, 9.2]. Training B0 for the same number of updates reaches only 6.5 and tiling it at
-inference 4.5, so the first gain comes from learning native detail, not from more updates or from showing native
+The precision mode needs 41% of the recall mode's compute, with higher pixel precision (89.4 vs. 88.5) but lower
+AP<sub>s</sub><sup>3</sup> (28.6 vs. 30.8) and detection rate P<sub>d</sub> (30.4 vs. 34.3); the recall mode
+recovers more of the small defects that the global track misses (45.9% vs. 16.7%).
+
+**What the gains come from** (VISION, precision mode, 5-seed cumulative ablation, paired image-bootstrap 95%
+intervals for the fixed trained models): native-view training raises AP<sub>s</sub><sup>3</sup> from 5.0 to 18.2
+(+13.2 [8.9, 17.5]), gated head fusion adds +4.2 [1.5, 6.5] and Sparse Defect Replay +7.0 [5.1, 9.2]. In three-seed
+controls, B0 reaches 5.8 with the same inference, 6.5 when trained for the same number of updates and 4.5 when tiled
+at inference, so the first gain comes from learning native detail, not from more updates or from showing native
 crops at test time. Stage supervision and size-aware weighting do not consistently improve AP<sub>s</sub><sup>3</sup>,
 although the latter improves AUPRO<sub>s</sub> in all five seeds; head fusion, trained with both, then improves it.
 
