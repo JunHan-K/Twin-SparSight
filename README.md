@@ -13,11 +13,12 @@ model offers two operating modes without retraining. Three results on VISION sum
 
 - **Global-native asymmetry.** In the global and native tracks of the same trained model, 29% of the small defects
   are found only by the native track, yet 86% of the native-only predictions are false positives.
-- **Native detail is most effective when learned.** With the same precision-mode inference, native-view training
-  raises small-defect AP<sub>s</sub><sup>3</sup> from 5.0 to 18.2, far more than adding native crops at inference
-  alone (details below).
-- **Selective native inspection.** Global predictions select native crops without a proposal network: the
-  precision mode reaches 93% of the dense recall mode's AP<sub>s</sub><sup>3</sup> at 41% of its compute.
+- **Learning native detail.** Training with native-resolution crops improves small-defect segmentation far more
+  than adding such crops at inference alone: with the same precision-mode inference, native-view training raises
+  AP<sub>s</sub><sup>3</sup> from 5.0 to 18.2 (details below).
+- **Two inference modes, one model.** The same trained model switches between global-guided selective inspection
+  (precision mode, no proposal network) and dense native inspection (recall mode) without retraining; the precision
+  mode achieves 93% of the recall mode's AP<sub>s</sub><sup>3</sup> at 41% of its compute.
 
 ![Twin-View SparSight Training and Sparse Defect Replay](docs/training.png)
 
@@ -73,9 +74,8 @@ recovers more of the small defects that the global track misses (45.9% vs. 16.7%
 intervals for the fixed trained models): native-view training raises AP<sub>s</sub><sup>3</sup> from 5.0 to 18.2
 (+13.2 [8.9, 17.5]), gated head fusion adds +4.2 [1.5, 6.5] and Sparse Defect Replay +7.0 [5.1, 9.2]. In three-seed
 controls, B0 reaches 5.8 with the same inference, 6.5 when trained for the same number of updates and 4.5 when tiled
-at inference, so the first gain comes from learning native detail, not from more updates or from showing native
-crops at test time. Stage supervision and size-aware weighting do not consistently improve AP<sub>s</sub><sup>3</sup>,
-although the latter improves AUPRO<sub>s</sub> in all five seeds; head fusion, trained with both, then improves it.
+at inference, so neither more updates nor inference-time tiling explains the first gain. Stage supervision and size-aware weighting do not consistently improve AP<sub>s</sub><sup>3</sup>,
+although the latter improves AUPRO<sub>s</sub> in all five seeds.
 
 **Additional ablation: leave-one-out from the final model** (VISION test, 3 seeds: 42, 1, 2; not in the paper).
 Each run removes one component from the full recipe and keeps everything else, including the 20-epoch Sparse Defect
